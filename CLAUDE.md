@@ -56,9 +56,14 @@ Tablas (ver `supabase-schema.sql`):
 
 RLS: cada usuario solo lee y escribe sus filas (`auth.uid() = user_id`). En el proyecto de Supabase hay varios usuarios registrados, así que **nunca supongas que solo hay uno**.
 
-**Cambios de esquema:** el push no toca Supabase y Claude no tiene la clave de administrador (decisión del dueño). Si una función necesita una columna o tabla nueva:
+**Acceso de Claude:** el dueño ha conectado el conector de Supabase de claude.ai, que entra como administrador y **se salta la RLS**. En la cuenta hay más de un proyecto: el de esta app es el que tiene las tablas `accounts` y `transactions`. Compruébalo antes de tocar nada. Reglas acordadas:
+- **Añadir columnas o tablas nuevas:** Claude lo hace directamente y avisa al dueño.
+- **Borrar, modificar o importar movimientos** (o cualquier otro dato): primero se le enseña al dueño qué va a cambiar y se espera su visto bueno.
+- **Nunca tocar datos de otros usuarios.** Toda consulta sobre datos filtra por el `user_id` del dueño.
+
+**Cambios de esquema:** el push no toca Supabase. Si una función necesita una columna o tabla nueva:
 1. Añadirla a `supabase-schema.sql` con `add column if not exists` o `create table if not exists`.
-2. Dar al dueño la línea SQL exacta para pegar en *Supabase → SQL Editor → New query → Run*.
+2. Aplicarla con el conector (`apply_migration`) antes de subir el código, y avisar al dueño. Las tablas nuevas llevan RLS como las demás. Si el conector no está disponible en la sesión, darle la línea SQL exacta para pegar en *Supabase → SQL Editor → New query → Run*.
 3. Escribir el código para que no se rompa mientras la columna no exista. Por ejemplo, no ordenar por ella en la consulta y no enviarla al insertar.
 
 ## Detalles del código que conviene saber
@@ -84,7 +89,7 @@ El dueño está metiendo su histórico mes a mes. Julio de 2026 ya está importa
 
 1. Recibir la hoja o las fotos del mes y transcribirla a una tabla (fecha, descripción, tipo, categoría, importe) para que el dueño la revise.
 2. Preguntar solo lo que no esté claro. Comprobar que los totales cuadran con su hoja y explicar las diferencias.
-3. Generar un script SQL **fuera del repo** (tiene datos personales) para que el dueño lo ejecute en el SQL Editor:
+3. Generar un script SQL **fuera del repo** (tiene datos personales). Con el visto bueno del dueño a la tabla, Claude lo ejecuta con el conector; si no está disponible, lo ejecuta el dueño en el SQL Editor:
    - bloque `do $$ ... $$` que busca el `user_id` por el correo de login (`auth.users.email`). **Pregúntale el correo al dueño; no lo escribas en el repo**;
    - si el mes ya tiene movimientos de ese usuario, se para sin insertar nada (evita duplicados);
    - al final, una consulta de comprobación con los totales por tipo.
