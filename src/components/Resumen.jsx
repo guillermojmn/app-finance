@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { C, fmt, fmtDate, monthOf, monthShift, monthName, CURRENCIES, HEADING_FONT, RADIUS, TYPE_LABEL } from "../lib/theme.js";
-import { Eyebrow } from "./ui.jsx";
+import { Eyebrow, RatesNote } from "./ui.jsx";
 
 const MONO = "'IBM Plex Mono', monospace";
 const SANS = "'IBM Plex Sans', sans-serif";
@@ -198,7 +198,7 @@ function WhereMoneyWent({ monthTx, totalExpenses, displayCurrency, convert }) {
   );
 }
 
-export default function Resumen({ transactions, accounts, month, setMonth, displayCurrency, setDisplayCurrency, convert, ratesLoading }) {
+export default function Resumen({ transactions, accounts, month, setMonth, displayCurrency, setDisplayCurrency, convert, ratesLoading, ratesDate, ratesStale }) {
   const inDisplay = (t) => convert(t.amount, t.currency || "CHF", displayCurrency);
   const prevMonth = monthShift(month, -1);
 
@@ -256,7 +256,7 @@ export default function Resumen({ transactions, accounts, month, setMonth, displ
                 </option>
               ))}
             </select>
-            {ratesLoading && <span style={{ fontSize: 10.5 }}>actualizando tipos…</span>}
+            <RatesNote ratesLoading={ratesLoading} ratesDate={ratesDate} ratesStale={ratesStale} />
           </label>
         </div>
       </div>

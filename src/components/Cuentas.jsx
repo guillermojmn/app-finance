@@ -1,19 +1,50 @@
 import { useState } from "react";
-import { Plus, Trash2, Pencil, Check, X } from "lucide-react";
+import { Plus, Trash2, Pencil, Check, X, ChevronUp, ChevronDown } from "lucide-react";
 import { C, fmt, CURRENCIES, normalizeDecimal, HEADING_FONT, RADIUS } from "../lib/theme.js";
-import { Eyebrow, Stamp, TextField, SelectField, IconBtn } from "./ui.jsx";
+import { Eyebrow, Stamp, TextField, SelectField, IconBtn, RatesNote } from "./ui.jsx";
 
 const CURRENCY_OPTIONS = CURRENCIES.map((c) => ({ value: c, label: c }));
+
+function MoveBtn({ title, disabled, onClick, children }) {
+  return (
+    <button
+      type="button"
+      title={title}
+      aria-label={title}
+      disabled={disabled}
+      onClick={onClick}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: 28,
+        height: 22,
+        border: "none",
+        borderRadius: 7,
+        background: disabled ? "transparent" : C.paperDeep,
+        color: disabled ? C.rule : C.inkSoft,
+        cursor: disabled ? "default" : "pointer",
+        padding: 0,
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
 
 export default function Cuentas({
   accounts,
   addAccount,
   updateAccount,
   deleteAccount,
+  reorderAccounts,
   displayCurrency,
   setDisplayCurrency,
   convert,
   ratesLoading,
+  ratesDate,
+  ratesStale,
 }) {
   const [form, setForm] = useState({ name: "", balance: "", currency: displayCurrency });
   const [editing, setEditing] = useState(null);
@@ -37,6 +68,14 @@ export default function Cuentas({
     });
     setSaving(false);
     setForm({ name: "", balance: "", currency: displayCurrency });
+  }
+
+  function move(index, delta) {
+    const target = index + delta;
+    if (target < 0 || target >= accounts.length) return;
+    const ids = accounts.map((a) => a.id);
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    reorderAccounts(ids);
   }
 
   async function saveEdit(id) {
@@ -74,7 +113,7 @@ export default function Cuentas({
               </option>
             ))}
           </select>
-          {ratesLoading && <span style={{ fontSize: 10.5 }}>actualizando tipos…</span>}
+          <RatesNote ratesLoading={ratesLoading} ratesDate={ratesDate} ratesStale={ratesStale} />
         </label>
       </div>
 
@@ -144,7 +183,7 @@ export default function Cuentas({
             Aún no has añadido ninguna cuenta.
           </p>
         ) : (
-          accounts.map((a) => {
+          accounts.map((a, i) => {
             const currency = a.currency || "CHF";
             const converted = inDisplay(a);
             const showConverted = currency !== displayCurrency;
@@ -154,15 +193,23 @@ export default function Cuentas({
                 style={{
                   background: C.card,
                   borderRadius: RADIUS.card,
-                  padding: "16px 20px",
+                  padding: "12px 20px 12px 10px",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
                   gap: 12,
                 }}
               >
-                <div>
-                  <div style={{ fontFamily: "'IBM Plex Sans', sans-serif", fontWeight: 600, fontSize: 14, color: C.ink }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: "none" }}>
+                    <MoveBtn title="Subir" disabled={i === 0} onClick={() => move(i, -1)}>
+                      <ChevronUp size={16} />
+                    </MoveBtn>
+                    <MoveBtn title="Bajar" disabled={i === accounts.length - 1} onClick={() => move(i, 1)}>
+                      <ChevronDown size={16} />
+                    </MoveBtn>
+                  </div>
+                  <div style={{ fontFamily: "'IBM Plex Sans', sans-serif", fontWeight: 600, fontSize: 14, color: C.ink, overflowWrap: "anywhere" }}>
                     {a.name}
                   </div>
                 </div>

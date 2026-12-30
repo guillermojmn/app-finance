@@ -18,7 +18,7 @@ import {
   HEADING_FONT,
   RADIUS,
 } from "../lib/theme.js";
-import { Eyebrow, TextField, SelectField, IconBtn } from "./ui.jsx";
+import { Eyebrow, TextField, SelectField, IconBtn, RatesNote } from "./ui.jsx";
 
 const CURRENCY_OPTIONS = CURRENCIES.map((c) => ({ value: c, label: c }));
 const OTHER = "__other__";
@@ -35,6 +35,8 @@ export default function Diario({
   setDisplayCurrency,
   convert,
   ratesLoading,
+  ratesDate,
+  ratesStale,
   recentIds,
 }) {
   const [form, setForm] = useState({
@@ -291,7 +293,7 @@ export default function Diario({
                 </option>
               ))}
             </select>
-            {ratesLoading && <span style={{ fontSize: 10.5 }}>actualizando tipos…</span>}
+            <RatesNote ratesLoading={ratesLoading} ratesDate={ratesDate} ratesStale={ratesStale} />
           </label>
         </div>
       </div>

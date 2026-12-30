@@ -1,4 +1,4 @@
-import { C, fmt, CURRENCY, RADIUS } from "../lib/theme.js";
+import { C, fmt, fmtDate, CURRENCY, RADIUS } from "../lib/theme.js";
 
 export function Eyebrow({ children }) {
   return (
@@ -134,5 +134,17 @@ export function IconBtn({ onClick, title, danger, children }) {
     >
       {children}
     </button>
+  );
+}
+
+// "Tipos del 29 dic" — fecha de los tipos de cambio del BCE que se están usando.
+export function RatesNote({ ratesLoading, ratesDate, ratesStale }) {
+  if (ratesLoading) return <span style={{ fontSize: 10.5 }}>actualizando tipos…</span>;
+  if (!ratesDate) return <span style={{ fontSize: 10.5, color: C.expense }}>sin tipos de cambio (1:1)</span>;
+  return (
+    <span style={{ fontSize: 10.5, color: ratesStale ? C.gold : C.inkSoft }} title="Tipos de referencia del Banco Central Europeo">
+      tipos del {fmtDate(ratesDate, { year: false })}
+      {ratesStale && " (sin conexión)"}
+    </span>
   );
 }

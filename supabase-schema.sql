@@ -14,6 +14,8 @@ create table if not exists accounts (
 
 -- Si la tabla ya existía de antes (sin esta columna), esto la añade sin tocar tus datos.
 alter table accounts add column if not exists currency text not null default 'CHF';
+-- Orden en que se muestran las cuentas (lo cambias con las flechas de la pestaña Cuentas).
+alter table accounts add column if not exists position integer;
 
 create table if not exists transactions (
   id uuid primary key default gen_random_uuid(),

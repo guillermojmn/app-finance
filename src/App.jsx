@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { LayoutDashboard, BookText, Landmark, LogOut, Sun, Moon } from "lucide-react";
 import { supabase, runQuery, friendlyError } from "./supabaseClient.js";
 import { C, FONT_IMPORT, HEADING_FONT, RADIUS, todayISO, CURRENCY, applyTheme, getStoredTheme, storeTheme } from "./lib/theme.js";
@@ -21,7 +21,19 @@ export default function App() {
   const [displayCurrency, setDisplayCurrency] = useState(() => localStorage.getItem("display-currency") || CURRENCY);
   const [theme, setTheme] = useState(() => getStoredTheme() || "dark");
   const [quickMode, setQuickMode] = useState(() => new URLSearchParams(window.location.search).get("quick") === "1");
-  const { convert, loading: ratesLoading } = useExchangeRates();
+  const { convert, loading: ratesLoading, ratesDate, ratesStale } = useExchangeRates();
+
+  // Orden elegido por el usuario (position); las que aún no tienen posición van al final, por fecha de creación.
+  const orderedAccounts = useMemo(
+    () =>
+      [...accounts].sort((a, b) => {
+        const pa = a.position ?? Number.MAX_SAFE_INTEGER;
+        const pb = b.position ?? Number.MAX_SAFE_INTEGER;
+        if (pa !== pb) return pa - pb;
+        return (a.created_at || "").localeCompare(b.created_at || "");
+      }),
+    [accounts]
+  );
 
   // Muta C/TYPE_COLOR para este render antes de que los componentes hijos lean sus colores.
   applyTheme(theme);
@@ -234,6 +246,25 @@ export default function App() {
     setAccounts((prev) => prev.filter((a) => a.id !== id));
   }
 
+  // Recibe los ids en el nuevo orden. Se aplica al momento en pantalla y luego se guarda
+  // solo la posición de las cuentas que han cambiado (al mover una, normalmente son dos).
+  async function reorderAccounts(orderedIds) {
+    const newPos = new Map(orderedIds.map((id, i) => [id, i]));
+    const changed = accounts.filter((a) => a.position !== newPos.get(a.id));
+    if (changed.length === 0) return;
+    setAccounts((prev) => prev.map((a) => (newPos.has(a.id) ? { ...a, position: newPos.get(a.id) } : a)));
+    const results = await Promise.all(
+      changed.map((a) => runQuery(() => supabase.from("accounts").update({ position: newPos.get(a.id) }).eq("id", a.id)))
+    );
+    const failed = results.find((r) => r.error);
+    if (failed) {
+      setError(friendlyError(failed.error));
+      loadData(session.user.id); // vuelve al orden que de verdad está guardado
+      return;
+    }
+    setError(null);
+  }
+
   if (session === undefined) {
     return (
       <div style={{ minHeight: "100vh", background: C.paper, display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -248,7 +279,7 @@ export default function App() {
   if (quickMode) {
     return (
       <QuickAdd
-        accounts={accounts}
+        accounts={orderedAccounts}
         transactions={transactions}
         addTransaction={addTransaction}
         onExit={() => {
@@ -399,18 +430,20 @@ export default function App() {
         ) : view === "resumen" ? (
           <Resumen
             transactions={transactions}
-            accounts={accounts}
+            accounts={orderedAccounts}
             month={month}
             setMonth={setMonth}
             displayCurrency={displayCurrency}
             setDisplayCurrency={setDisplayCurrency}
             convert={convert}
             ratesLoading={ratesLoading}
+            ratesDate={ratesDate}
+            ratesStale={ratesStale}
           />
         ) : view === "diario" ? (
           <Diario
             transactions={transactions}
-            accounts={accounts}
+            accounts={orderedAccounts}
             addTransaction={addTransaction}
             updateTransaction={updateTransaction}
             deleteTransaction={deleteTransaction}
@@ -420,18 +453,23 @@ export default function App() {
             setDisplayCurrency={setDisplayCurrency}
             convert={convert}
             ratesLoading={ratesLoading}
+            ratesDate={ratesDate}
+            ratesStale={ratesStale}
             recentIds={recentIds}
           />
         ) : (
           <Cuentas
-            accounts={accounts}
+            accounts={orderedAccounts}
             addAccount={addAccount}
             updateAccount={updateAccount}
             deleteAccount={deleteAccount}
+            reorderAccounts={reorderAccounts}
             displayCurrency={displayCurrency}
             setDisplayCurrency={setDisplayCurrency}
             convert={convert}
             ratesLoading={ratesLoading}
+            ratesDate={ratesDate}
+            ratesStale={ratesStale}
           />
         )}
         </main>
